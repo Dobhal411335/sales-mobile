@@ -20,6 +20,7 @@ interface UseFloorDataResult {
   tableCount: number;
   activeSessionCount: number;
   activeOrderCount: number;
+  priorDayCarryover?: FloorData['priorDayCarryover'];
   setGridMode: (mode: GridMode) => void;
   cycleGridMode: () => void;
   selectFloor: (floorId: string) => void;
@@ -91,6 +92,7 @@ export function useFloorData(): UseFloorDataResult {
     activeFloor,
     tables: floorData?.tables ?? [],
     sessions: floorData?.sessions ?? [],
+    priorDayCarryover: floorData?.priorDayCarryover,
     selectedFloorId,
     gridMode,
     loading,

@@ -11,6 +11,7 @@ import type {PrintJob, PrintJobRestaurant} from '../types/printJob';
 import {config} from '../constants/config';
 import {
   filterItemsBySeat,
+  filterItemsBySeats,
   proportionalOrderTotalsForItems,
   resolveSplitReceiptSeatFilter,
 } from '../utils/seatHelpers';
@@ -1181,8 +1182,18 @@ function buildReceiptTicketInner(params: ReceiptTicketParams): string {
     giftUsed > 0 || cash > 0 || card > 0 || Boolean(methodStr);
 
   const allItems = ((order?.items || []) as unknown[]) as AnyTicketItem[];
+  const metaSeatNumbers = meta.splitSeatNumbers as unknown[] | undefined;
+  const filterSeats =
+    Array.isArray(seatFilter.seatNumbers) && seatFilter.seatNumbers.length > 0
+      ? seatFilter.seatNumbers
+      : Array.isArray(metaSeatNumbers) && metaSeatNumbers.length > 0
+        ? metaSeatNumbers
+        : null;
+
   const rawItems = seatFilter.filter
-    ? (filterItemsBySeat(allItems, seatFilter.seatNumber) as AnyTicketItem[])
+    ? filterSeats && filterSeats.length > 1
+      ? (filterItemsBySeats(allItems, filterSeats) as AnyTicketItem[])
+      : (filterItemsBySeat(allItems, seatFilter.seatNumber) as AnyTicketItem[])
     : allItems;
   const seatScopedTotals =
     seatFilter.filter && isSplitReceipt

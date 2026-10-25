@@ -113,12 +113,79 @@ export function normalizeFloorData(raw: Record<string, unknown>): FloorData {
       )
     : [];
 
+  const rawCarryover = raw.priorDayCarryover as Record<string, unknown> | undefined;
+  const priorDayCarryover = rawCarryover
+    ? {
+        hasCarryover: Boolean(rawCarryover.hasCarryover),
+        pendingOrderCount: Number(rawCarryover.pendingOrderCount) || 0,
+        openSessionCount: Number(rawCarryover.openSessionCount) || 0,
+        orders: Array.isArray(rawCarryover.orders)
+          ? rawCarryover.orders.map((o) => {
+              const row = o as Record<string, unknown>;
+              return {
+                id: toId(row.id ?? row._id),
+                orderNumber: String(row.orderNumber ?? ''),
+                status: String(row.status ?? 'PENDING'),
+                paymentStatus: row.paymentStatus ? String(row.paymentStatus) : undefined,
+                totalAmount: Number(row.totalAmount) || 0,
+                tableNo: String(row.tableNo ?? 'Takeaway'),
+                createdAt: String(row.createdAt ?? ''),
+                partyName: row.partyName != null ? String(row.partyName) : null,
+                source: row.source ? String(row.source) : undefined,
+              };
+            })
+          : [],
+        sessions: Array.isArray(rawCarryover.sessions)
+          ? rawCarryover.sessions.map((s) => {
+              const row = s as Record<string, unknown>;
+              return {
+                id: toId(row.id ?? row._id),
+                sessionId: row.sessionId ? String(row.sessionId) : undefined,
+                tableNumber: String(row.tableNumber ?? 'Unknown'),
+                floorName: String(row.floorName ?? 'Floor'),
+                guestCount: Number(row.guestCount) || 0,
+                openedAt: row.openedAt ? String(row.openedAt) : undefined,
+                assignedEmployeeName: String(row.assignedEmployeeName ?? 'Unassigned'),
+              };
+            })
+          : [],
+      }
+    : undefined;
+
   return {
     floors,
     activeFloorId: toId(raw.activeFloorId),
     tables,
     sessions,
+    priorDayCarryover,
   };
+}
+
+export async function releasePriorDaySessions(): Promise<{
+  success: boolean;
+  message: string;
+  releasedCount?: number;
+}> {
+  if (!useLiveApi) {
+    return {success: true, message: 'Prior day tables released (mock)'};
+  }
+
+  try {
+    const response = await api.put<ApiEnvelope<{releasedCount?: number}>>(
+      '/api/sales/sessions',
+      {action: 'RELEASE_PRIOR_DAY'},
+    );
+    return {
+      success: Boolean(response.data?.success),
+      message: response.data?.message || 'Floor tables released successfully',
+      releasedCount: response.data?.data?.releasedCount,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: mapFloorApiError(error),
+    };
+  }
 }
 
 export function isFloorApiConfigured(): boolean {

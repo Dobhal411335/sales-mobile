@@ -56,9 +56,39 @@ export interface FloorData {
   floors: Floor[];
   activeFloorId: string;
   tables: FloorTable[];
-  sessions: TableSession[];
   onlineStaffCount?: number;
   notificationCount?: number;
+  priorDayCarryover?: PriorDayCarryover;
+}
+
+export interface PriorDayOrder {
+  id: string;
+  orderNumber: string;
+  status: string;
+  paymentStatus?: string;
+  totalAmount: number;
+  tableNo: string;
+  createdAt: string;
+  partyName?: string | null;
+  source?: string;
+}
+
+export interface PriorDaySession {
+  id: string;
+  sessionId?: string;
+  tableNumber: string;
+  floorName: string;
+  guestCount: number;
+  openedAt?: string;
+  assignedEmployeeName: string;
+}
+
+export interface PriorDayCarryover {
+  hasCarryover: boolean;
+  sessions: PriorDaySession[];
+  orders: PriorDayOrder[];
+  pendingOrderCount: number;
+  openSessionCount: number;
 }
 
 export interface ContentBounds {

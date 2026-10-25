@@ -5,6 +5,7 @@ import {colors} from '../../constants/colors';
 import type {PaymentSplitDraft} from '../../types/payment';
 import {formatCurrency} from '../../utils/currency';
 import {roundMoney} from '../../utils/receiptFormat';
+import {formatMergedSeatLabel} from '../../utils/seatHelpers';
 
 type Tone = 'green' | 'orange' | 'emerald' | 'amber' | 'default';
 
@@ -129,11 +130,13 @@ export function PaymentHistoryPanel({
               const ready = isRowReady(row);
               const amount = roundMoney(parseFloat(row.amount) || 0);
               const seatLabel =
-                row.seatNumber === null
-                  ? 'Table'
-                  : row.seatNumber != null
-                    ? `Seat ${row.seatNumber}`
-                    : null;
+                Array.isArray(row.seatNumbers) && row.seatNumbers.length > 1
+                  ? formatMergedSeatLabel(row.seatNumbers)
+                  : row.seatNumber === null
+                    ? 'Table'
+                    : row.seatNumber != null
+                      ? `Seat ${row.seatNumber}`
+                      : null;
               return (
                 <Pressable
                   key={row.id}

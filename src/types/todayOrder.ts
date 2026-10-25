@@ -126,6 +126,7 @@ export interface TodayOrder {
   onlineReadyAt?: string;
   onlineReadyBy?: string;
   createdAt: string;
+  isPriorDay?: boolean;
 }
 
 export interface OnlineOrderActionResponse {

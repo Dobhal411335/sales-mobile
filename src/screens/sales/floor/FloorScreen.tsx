@@ -18,7 +18,10 @@ import {
 import {StartSessionModal} from '../../../components/floor/StartSessionModal';
 import {TableActionsSheet} from '../../../components/floor/TableActionsSheet';
 import {TableReadonlySheet} from '../../../components/floor/TableReadonlySheet';
+import {PriorDayCarryoverModal} from '../../../components/floor/PriorDayCarryoverModal';
 import {NetworkErrorState} from '../../../components/common/NetworkErrorState';
+import {toast} from '../../../components/common/Toast';
+import {releasePriorDaySessions} from '../../../services/floorService';
 import {colors} from '../../../constants/colors';
 import {useAuth} from '../../../hooks/useAuth';
 import {useFloorData} from '../../../hooks/useFloorData';
@@ -46,6 +49,7 @@ export function FloorScreen({navigation}: Props) {
     activeFloor,
     tables,
     sessions,
+    priorDayCarryover,
     tableCount,
     activeSessionCount,
     activeOrderCount,
@@ -92,6 +96,8 @@ export function FloorScreen({navigation}: Props) {
   const [actionsSession, setActionsSession] = useState<TableSession | null>(
     null,
   );
+  const [priorDayDismissed, setPriorDayDismissed] = useState(false);
+  const [releasingPriorTables, setReleasingPriorTables] = useState(false);
 
   const currentUserId = user?.id ?? null;
   const canAdminOverride = canOverrideFloorSession(user?.role);
@@ -191,6 +197,26 @@ export function FloorScreen({navigation}: Props) {
     setActionsTable(readonlyTable);
     setActionsSession(readonlySession);
   }, [readonlyTable, readonlySession]);
+
+  const handleGoToOrdersFromCarryover = useCallback(() => {
+    setPriorDayDismissed(true);
+    navigation.navigate('Orders');
+  }, [navigation]);
+
+  const handleReleasePriorTables = useCallback(async () => {
+    if (releasingPriorTables) {
+      return;
+    }
+    setReleasingPriorTables(true);
+    const res = await releasePriorDaySessions();
+    setReleasingPriorTables(false);
+    if (res.success) {
+      toast.success(res.message || 'Floor tables released');
+      reload();
+    } else {
+      toast.error(res.message || 'Failed to release tables');
+    }
+  }, [releasingPriorTables, reload]);
 
 
   return (
@@ -304,6 +330,17 @@ export function FloorScreen({navigation}: Props) {
           }}
         />
       ) : null}
+
+      <PriorDayCarryoverModal
+        visible={Boolean(
+          priorDayCarryover?.hasCarryover && !priorDayDismissed,
+        )}
+        carryover={priorDayCarryover}
+        releasing={releasingPriorTables}
+        onClose={() => setPriorDayDismissed(true)}
+        onGoToOrders={handleGoToOrdersFromCarryover}
+        onReleaseTables={handleReleasePriorTables}
+      />
     </SafeAreaView>
   );
 }

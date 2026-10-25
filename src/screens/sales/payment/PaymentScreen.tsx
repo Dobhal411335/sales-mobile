@@ -79,6 +79,7 @@ import {
 } from '../../../utils/serviceCharge';
 import {
   filterItemsBySeat,
+  filterItemsBySeats,
   proportionalOrderTotalsForItems,
 } from '../../../utils/seatHelpers';
 import type {ReceiptOrder} from '../../../types/receipt';
@@ -819,13 +820,24 @@ export function PaymentScreen({navigation, route}: Props) {
   ]);
 
   const receiptPreviewOrder = useMemo((): ReceiptOrder => {
+    const selectedSeats =
+      Array.isArray(selectedSplit?.seatNumbers) &&
+      selectedSplit.seatNumbers.length > 0
+        ? selectedSplit.seatNumbers
+        : selectedSplit?.seatNumber !== undefined &&
+            selectedSplit.seatNumber !== null
+          ? [selectedSplit.seatNumber]
+          : [];
+
     const showSeatFiltered =
       billMode === 'split' &&
       selectedSplit != null &&
-      selectedSplit.seatNumber !== undefined;
+      selectedSeats.length > 0;
 
     const receiptItems = showSeatFiltered
-      ? filterItemsBySeat(items, selectedSplit?.seatNumber ?? null)
+      ? selectedSeats.length > 1
+        ? filterItemsBySeats(items, selectedSeats)
+        : filterItemsBySeat(items, selectedSeats[0] ?? null)
       : items;
 
     const seatTotals =
@@ -872,7 +884,7 @@ export function PaymentScreen({navigation, route}: Props) {
       guestName: party,
       partyName: party,
       guestCount,
-      items: items as ReceiptOrder['items'],
+      items: (showSeatFiltered ? receiptItems : items) as ReceiptOrder['items'],
       subTotal: Number(seatTotals?.subTotal ?? totals.subTotal),
       taxTotal: Number(seatTotals?.taxTotal ?? totals.taxTotal),
       discountTotal: Number(seatTotals?.discountTotal ?? totals.discountTotal),
@@ -1286,6 +1298,7 @@ export function PaymentScreen({navigation, route}: Props) {
           method: 'Cash' | 'Card';
           cardType: string | null;
           seatNumber: number | null;
+          seatNumbers?: Array<number | null>;
         }>
       | null = null;
 
@@ -1295,19 +1308,28 @@ export function PaymentScreen({navigation, route}: Props) {
         resolvedPaymentMethod = 'Gift Card';
         selectedCardForPayload = '';
       } else {
-        splitsPayload = paymentSplits.map((row) => ({
-          name: String(row.name || '').trim(),
-          amount: roundMoney(parseFloat(row.amount) || 0),
-          method: row.method === 'Cash' ? 'Cash' : 'Card',
-          cardType:
-            row.method === 'Card'
-              ? String(row.cardType || '').trim() || null
-              : null,
-          seatNumber:
-            row.seatNumber === undefined || row.seatNumber === null
-              ? null
-              : Number(row.seatNumber),
-        }));
+        splitsPayload = paymentSplits.map((row) => {
+          const seats =
+            Array.isArray(row.seatNumbers) && row.seatNumbers.length
+              ? row.seatNumbers
+              : row.seatNumber !== undefined && row.seatNumber !== null
+                ? [row.seatNumber]
+                : [];
+          return {
+            name: String(row.name || '').trim(),
+            amount: roundMoney(parseFloat(row.amount) || 0),
+            method: row.method === 'Cash' ? 'Cash' : 'Card',
+            cardType:
+              row.method === 'Card'
+                ? String(row.cardType || '').trim() || null
+                : null,
+            seatNumber:
+              row.seatNumber === undefined || row.seatNumber === null
+                ? (seats[0] ?? null)
+                : Number(row.seatNumber),
+            seatNumbers: seats.length ? seats : undefined,
+          };
+        });
         resolvedCashAmount = roundMoney(
           splitsPayload
             .filter((s) => s.method === 'Cash')
@@ -1524,8 +1546,24 @@ export function PaymentScreen({navigation, route}: Props) {
       ) {
         toast.success('Payment collected successfully!');
       }
+      const orderForReceipt = {
+        ...result.order,
+        paymentSplits:
+          Array.isArray(result.order.paymentSplits) && splitsPayload
+            ? result.order.paymentSplits.map((sp: any, idx: number) => {
+                const local = splitsPayload?.[idx];
+                return {
+                  ...sp,
+                  seatNumbers:
+                    Array.isArray(sp.seatNumbers) && sp.seatNumbers.length
+                      ? sp.seatNumbers
+                      : local?.seatNumbers,
+                };
+              })
+            : result.order.paymentSplits ?? (splitsPayload as any),
+      };
       navigateToReceipt(
-        result.order,
+        orderForReceipt,
         result.printJobId,
         totals.taxBreakdown,
         result.printJobIds,
@@ -2182,29 +2220,44 @@ export function PaymentScreen({navigation, route}: Props) {
             restaurantName={config.APP_NAME.toUpperCase()}
             jobMetadata={
               billMode === 'split' && selectedSplit
-                ? ({
-                    isSplitReceipt: true,
-                    filterReceiptBySeat:
-                      selectedSplit.seatNumber !== undefined,
-                    splitSeatNumber: selectedSplit.seatNumber ?? null,
-                    splitSeatNumbers: [selectedSplit.seatNumber ?? null],
-                    splitName: String(selectedSplit.name || '').trim(),
-                    splitAmount: roundMoney(
-                      parseFloat(selectedSplit.amount) || 0,
-                    ),
-                    splitMethod: selectedSplit.method,
-                    paymentMethod: selectedSplit.method,
-                    cashAmount:
-                      selectedSplit.method === 'Cash'
-                        ? roundMoney(parseFloat(selectedSplit.amount) || 0)
-                        : 0,
-                    cardAmount:
-                      selectedSplit.method === 'Card'
-                        ? roundMoney(parseFloat(selectedSplit.amount) || 0)
-                        : 0,
-                    tipAmount: 0,
-                    giftcardUsedAmount: 0,
-                  } as Record<string, unknown>)
+                ? (() => {
+                    const selectedSeats =
+                      Array.isArray(selectedSplit.seatNumbers) &&
+                      selectedSplit.seatNumbers.length > 0
+                        ? selectedSplit.seatNumbers
+                        : selectedSplit.seatNumber !== undefined &&
+                            selectedSplit.seatNumber !== null
+                          ? [selectedSplit.seatNumber]
+                          : [];
+                    return {
+                      isSplitReceipt: true,
+                      filterReceiptBySeat:
+                        selectedSeats.length > 0 ||
+                        selectedSplit.seatNumber !== undefined,
+                      splitSeatNumber:
+                        selectedSplit.seatNumber ?? selectedSeats[0] ?? null,
+                      splitSeatNumbers:
+                        selectedSeats.length > 0
+                          ? selectedSeats
+                          : [selectedSplit.seatNumber ?? null],
+                      splitName: String(selectedSplit.name || '').trim(),
+                      splitAmount: roundMoney(
+                        parseFloat(selectedSplit.amount) || 0,
+                      ),
+                      splitMethod: selectedSplit.method,
+                      paymentMethod: selectedSplit.method,
+                      cashAmount:
+                        selectedSplit.method === 'Cash'
+                          ? roundMoney(parseFloat(selectedSplit.amount) || 0)
+                          : 0,
+                      cardAmount:
+                        selectedSplit.method === 'Card'
+                          ? roundMoney(parseFloat(selectedSplit.amount) || 0)
+                          : 0,
+                      tipAmount: 0,
+                      giftcardUsedAmount: 0,
+                    } as Record<string, unknown>;
+                  })()
                 : null
             }
           />

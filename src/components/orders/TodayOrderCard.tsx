@@ -59,6 +59,11 @@ export function TodayOrderCard({order, selected, onPress}: TodayOrderCardProps) 
       <View style={styles.main}>
         <View style={styles.headerRow}>
           <Text style={styles.orderNumber}>Order #{order.orderNumber}</Text>
+          {order.isPriorDay && (
+            <View style={styles.priorDayBadge}>
+              <Text style={styles.priorDayBadgeText}>PREVIOUS DAY</Text>
+            </View>
+          )}
           <View
             style={[
               styles.typeBadge,
@@ -185,6 +190,20 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     color: '#C2410C',
+    letterSpacing: 0.5,
+  },
+  priorDayBadge: {
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  priorDayBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#92400E',
     letterSpacing: 0.5,
   },
   location: {

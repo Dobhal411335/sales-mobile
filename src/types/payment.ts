@@ -65,6 +65,7 @@ export interface PaymentSplitPayload {
   method: 'Cash' | 'Card';
   cardType?: string | null;
   seatNumber?: number | null;
+  seatNumbers?: Array<number | null>;
 }
 
 /** Local editor row for Split Bill UI. */
@@ -75,6 +76,8 @@ export interface PaymentSplitDraft {
   method: 'Cash' | 'Card';
   cardType: string;
   seatNumber?: number | null;
+  seatNumbers?: Array<number | null>;
+  mergedFrom?: PaymentSplitDraft[];
 }
 
 export type BillMode = 'full' | 'split';

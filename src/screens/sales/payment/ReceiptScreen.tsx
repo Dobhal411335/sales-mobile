@@ -39,6 +39,7 @@ import {isPaymentApiConfigured} from '../../../services/paymentService';
 import {useCartStore} from '../../../store/cartStore';
 import {formatCurrency} from '../../../utils/currency';
 import {buildPaymentSplitReceiptSlips} from '../../../utils/receiptSlips';
+import {formatMergedSeatLabel, formatSeatLabel} from '../../../utils/seatHelpers';
 
 type Props = NativeStackScreenProps<SalesStackParamList, 'Receipt'>;
 
@@ -140,9 +141,26 @@ export function ReceiptScreen({navigation, route}: Props) {
         Number((row as {giftcardUsedAmount?: number}).giftcardUsedAmount) ||
         0;
       const amount = Number(row.amount) || cash + card + gift || 0;
+      const seats =
+        Array.isArray((row as {seatNumbers?: unknown[]}).seatNumbers) &&
+        (row as {seatNumbers?: unknown[]}).seatNumbers!.length > 0
+          ? ((row as {seatNumbers?: Array<number | null>}).seatNumbers as Array<
+              number | null
+            >)
+          : (row as {seatNumber?: number | null}).seatNumber !== undefined &&
+              (row as {seatNumber?: number | null}).seatNumber !== null
+            ? [(row as {seatNumber?: number | null}).seatNumber!]
+            : [];
+      const defaultName =
+        seats.length > 1
+          ? formatMergedSeatLabel(seats)
+          : seats.length === 1
+            ? formatSeatLabel(seats[0])
+            : `Guest ${index + 1}`;
       return {
         id: String((row as {_id?: string})._id || `split-${index}`),
-        name: String(row.name || `Guest ${index + 1}`).trim(),
+        name: String(row.name || defaultName).trim(),
+        seatNumbers: seats,
         method: String(row.method || row.paymentMethod || '—').trim(),
         cardType: row.cardType ? String(row.cardType) : '',
         amount,
@@ -521,24 +539,37 @@ export function ReceiptScreen({navigation, route}: Props) {
                 {splitRows.length > 1 ? 'Seats & splits' : 'Payment group'}
               </Text>
             </View>
-            {splitRows.map((row) => (
-              <View key={row.id} style={styles.splitRow}>
-                <View style={styles.splitLeft}>
-                  <Text style={styles.splitName}>{row.name}</Text>
-                  <Text style={styles.splitMeta}>
-                    {row.method}
-                    {row.cardType ? ` · ${row.cardType}` : ''}
-                    {row.cash > 0 ? ` · Cash ${money(row.cash)}` : ''}
-                    {row.card > 0 ? ` · Card ${money(row.card)}` : ''}
-                    {row.gift > 0 ? ` · Gift ${money(row.gift)}` : ''}
-                    {row.tip > 0 ? ` · Tip ${money(row.tip)}` : ''}
+            {splitRows.map((row) => {
+              const seatLabel =
+                row.seatNumbers.length > 1
+                  ? formatMergedSeatLabel(row.seatNumbers)
+                  : row.seatNumbers.length === 1
+                    ? formatSeatLabel(row.seatNumbers[0])
+                    : null;
+              return (
+                <View key={row.id} style={styles.splitRow}>
+                  <View style={styles.splitLeft}>
+                    <View style={styles.splitNameRow}>
+                      <Text style={styles.splitName}>{row.name}</Text>
+                      {seatLabel && row.name !== seatLabel ? (
+                        <Text style={styles.splitSeatBadge}>{seatLabel}</Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.splitMeta}>
+                      {row.method}
+                      {row.cardType ? ` · ${row.cardType}` : ''}
+                      {row.cash > 0 ? ` · Cash ${money(row.cash)}` : ''}
+                      {row.card > 0 ? ` · Card ${money(row.card)}` : ''}
+                      {row.gift > 0 ? ` · Gift ${money(row.gift)}` : ''}
+                      {row.tip > 0 ? ` · Tip ${money(row.tip)}` : ''}
+                    </Text>
+                  </View>
+                  <Text style={styles.splitAmount}>
+                    {money(row.amount + row.tip)}
                   </Text>
                 </View>
-                <Text style={styles.splitAmount}>
-                  {money(row.amount + row.tip)}
-                </Text>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : null}
 
@@ -957,10 +988,25 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  splitNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   splitName: {
     fontSize: 14,
     fontWeight: '800',
     color: colors.text,
+  },
+  splitSeatBadge: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#4F46E5',
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    textTransform: 'uppercase',
   },
   splitMeta: {
     fontSize: 11,

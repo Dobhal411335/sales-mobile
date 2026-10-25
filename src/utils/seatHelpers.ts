@@ -172,23 +172,80 @@ export function buildSeatSplitRows(order: {
   return rows;
 }
 
-/** True when payment splits align with seat buckets (split-by-seat checkout). */
+/** Normalize seatNumbers[] from a split row (supports legacy singular seatNumber). */
+export function normalizeSeatNumbersList(
+  split: {seatNumbers?: unknown[]; seatNumber?: unknown} | null | undefined,
+): Array<number | null> {
+  if (!split || typeof split !== 'object') {
+    return [];
+  }
+  const raw = Array.isArray(split.seatNumbers) ? split.seatNumbers : null;
+  if (raw && raw.length) {
+    const out: Array<number | null> = [];
+    const seen = new Set<string>();
+    for (const v of raw) {
+      const n = normalizeSeatNumber(v);
+      const key = n == null ? 'table' : String(n);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(n);
+    }
+    return out;
+  }
+  if (split.seatNumber !== undefined && split.seatNumber !== null) {
+    return [normalizeSeatNumber(split.seatNumber)];
+  }
+  return [];
+}
+
+/** True when payment splits align with seat buckets (split-by-seat checkout, including merged groups). */
 export function isSeatBasedPaymentSplits(
-  splits: Array<{name?: string; seatNumber?: number | null}> = [],
+  splits: Array<{
+    name?: string;
+    seatNumber?: number | null;
+    seatNumbers?: Array<number | null>;
+  }> = [],
   items: Array<{seatNumber?: number | null; seat?: unknown}> = [],
 ): boolean {
-  if (!Array.isArray(splits) || splits.length < 2) {
+  if (!Array.isArray(splits) || splits.length < 1) {
     return false;
   }
   const groups = groupItemsBySeat(items);
-  if (groups.length < 2) {
+  if (groups.length < 1) {
     return false;
   }
-  const labels = new Set(groups.map((g) => g.label));
-  if (labels.size !== splits.length) {
+
+  const covered = new Set<string>();
+  let anySeatMeta = false;
+  for (const s of splits) {
+    const seats = normalizeSeatNumbersList(s);
+    if (seats.length) {
+      anySeatMeta = true;
+      for (const n of seats) {
+        covered.add(n == null ? 'table' : String(n));
+      }
+      continue;
+    }
+    const label = String(s?.name || '').trim();
+    const match = groups.find((g) => g.label === label);
+    if (match) {
+      anySeatMeta = true;
+      covered.add(
+        match.seatNumber == null ? 'table' : String(match.seatNumber),
+      );
+    }
+  }
+  if (!anySeatMeta) {
     return false;
   }
-  return splits.every((s) => labels.has(String(s?.name || '').trim()));
+  return splits.every((s) => {
+    const seats = normalizeSeatNumbersList(s);
+    if (seats.length) {
+      return true;
+    }
+    const label = String(s?.name || '').trim();
+    return groups.some((g) => g.label === label);
+  });
 }
 
 /** Items belonging to one seat bucket (null = shared Table items). */
@@ -253,35 +310,56 @@ export function resolveSplitReceiptSeatFilter(
     paymentSplits?: Array<{
       name?: string;
       seatNumber?: number | null;
+      seatNumbers?: Array<number | null>;
     }>;
   } | null,
-): {filter: boolean; seatNumber: number | null} {
+): {
+  filter: boolean;
+  seatNumber: number | null;
+  seatNumbers: Array<number | null> | null;
+} {
   const meta =
     jobMetadata && typeof jobMetadata === 'object' ? jobMetadata : {};
   if (meta.filterReceiptBySeat) {
+    const multi = Array.isArray(meta.splitSeatNumbers)
+      ? meta.splitSeatNumbers.map((n) => normalizeSeatNumber(n))
+      : null;
+    if (multi && multi.length) {
+      return {
+        filter: true,
+        seatNumber: multi.length === 1 ? multi[0] : null,
+        seatNumbers: multi,
+      };
+    }
     return {
       filter: true,
       seatNumber:
         meta.splitSeatNumber !== undefined && meta.splitSeatNumber !== null
           ? normalizeSeatNumber(meta.splitSeatNumber)
           : null,
+      seatNumbers: null,
     };
   }
   if (!meta.isSplitReceipt || !order) {
-    return {filter: false, seatNumber: null};
+    return {filter: false, seatNumber: null, seatNumbers: null};
   }
   const splits = order.paymentSplits;
   if (!isSeatBasedPaymentSplits(splits || [], order.items || [])) {
-    return {filter: false, seatNumber: null};
+    return {filter: false, seatNumber: null, seatNumbers: null};
   }
   const idx = Math.max(0, (Number(meta.splitIndex) || 1) - 1);
   const split = splits?.[idx];
   if (!split) {
-    return {filter: false, seatNumber: null};
+    return {filter: false, seatNumber: null, seatNumbers: null};
   }
+  const seatNumbers = normalizeSeatNumbersList(split);
   return {
     filter: true,
-    seatNumber: normalizeSeatNumber(split.seatNumber),
+    seatNumber:
+      seatNumbers.length === 1
+        ? seatNumbers[0]
+        : normalizeSeatNumber(split.seatNumber),
+    seatNumbers: seatNumbers.length ? seatNumbers : null,
   };
 }
 

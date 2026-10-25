@@ -205,6 +205,7 @@ function normalizeTodayOrder(raw: Record<string, unknown>): TodayOrder {
     onlineReadyAt: raw.onlineReadyAt ? String(raw.onlineReadyAt) : undefined,
     onlineReadyBy: raw.onlineReadyBy ? toId(raw.onlineReadyBy) : undefined,
     createdAt: String(raw.createdAt ?? new Date().toISOString()),
+    isPriorDay: Boolean(raw.isPriorDay),
   };
 }
 

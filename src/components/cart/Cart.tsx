@@ -291,7 +291,7 @@ export function Cart({
                 Pay Now
               </Text>
             </Pressable>
-          ) : (
+          ) : hasSentKot ? (
             <Pressable
               style={({pressed}) => [
                 styles.ordersButton,
@@ -302,7 +302,7 @@ export function Cart({
               accessibilityLabel="Go to Orders">
               <Text style={styles.ordersButtonText}>Go to Orders</Text>
             </Pressable>
-          )}
+          ) : null}
         </View>
       </View>
 

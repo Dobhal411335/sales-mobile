@@ -277,6 +277,17 @@ export function TodaySalesScreen({navigation, route}: Props) {
     [orders, loading],
   );
 
+  const priorDayPendingCount = useMemo(() => {
+    return orders.filter(
+      (o) =>
+        o.isPriorDay &&
+        o.status !== 'PAID' &&
+        o.status !== 'CANCELLED' &&
+        o.status !== 'WAIVED' &&
+        o.paymentStatus !== 'PAID',
+    ).length;
+  }, [orders]);
+
   const openKotPreview = useCallback(
     (order: TodayOrder, printJobId?: string | null, isReprint = false) => {
       setKotReceiptOrder(todayOrderToReceipt(order));
@@ -469,6 +480,15 @@ export function TodaySalesScreen({navigation, route}: Props) {
         maxToRenderPerBatch={8}
         windowSize={5}
         removeClippedSubviews
+        ListHeaderComponent={
+          priorDayPendingCount > 0 ? (
+            <View style={styles.priorBanner}>
+              <Text style={styles.priorBannerText}>
+                ⚠️ Showing {priorDayPendingCount} pending order{priorDayPendingCount === 1 ? '' : 's'} carried over from previous days
+              </Text>
+            </View>
+          ) : null
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -819,6 +839,20 @@ const styles = StyleSheet.create({
   listContent: {
     padding: 12,
     paddingBottom: 24,
+  },
+  priorBanner: {
+    backgroundColor: '#FEF3C7',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  priorBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#92400E',
   },
   separator: {
     height: 10,

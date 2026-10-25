@@ -455,7 +455,6 @@ export function BookingScreen({navigation}: Props) {
                 styles.actionButtons,
                 isFuture && styles.actionButtonsFuture,
               ]}>
-              {!isFuture ? (
                 <Pressable
                   style={({pressed}) => [
                     styles.acceptButton,
@@ -481,8 +480,7 @@ export function BookingScreen({navigation}: Props) {
                     </>
                   )}
                 </Pressable>
-              ) : null}
-              <Pressable
+                <Pressable
                 style={({pressed}) => [
                   isFuture ? styles.declineButtonFuture : styles.declineButton,
                   pressed && styles.pressed,

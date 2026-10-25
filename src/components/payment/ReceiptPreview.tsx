@@ -547,13 +547,18 @@ function CustomerReceiptBody({
     order,
   );
   const allOrderItems = (order?.items ?? []) as CartLineItem[];
+  const metaSeatNumbers = (meta as {splitSeatNumbers?: unknown[]})
+    ?.splitSeatNumbers;
+  const filterSeats =
+    Array.isArray(seatFilter.seatNumbers) && seatFilter.seatNumbers.length > 0
+      ? seatFilter.seatNumbers
+      : Array.isArray(metaSeatNumbers) && metaSeatNumbers.length > 0
+        ? metaSeatNumbers
+        : null;
+
   const items = (seatFilter.filter
-    ? Array.isArray((meta as {splitSeatNumbers?: unknown[]}).splitSeatNumbers) &&
-      ((meta as {splitSeatNumbers?: unknown[]}).splitSeatNumbers?.length || 0) > 1
-      ? filterItemsBySeats(
-          allOrderItems,
-          (meta as {splitSeatNumbers?: unknown[]}).splitSeatNumbers || [],
-        )
+    ? filterSeats && filterSeats.length > 1
+      ? filterItemsBySeats(allOrderItems, filterSeats)
       : filterItemsBySeat(allOrderItems, seatFilter.seatNumber)
     : allOrderItems) as CartLineItem[];
 

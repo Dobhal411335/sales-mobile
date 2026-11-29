@@ -822,7 +822,9 @@ export function ModifierModal({
 
               {stylesList.length ? (
                 <AccordionSection
-                  title="Preparation"
+                  title={
+                    product.preparationStyleLabel?.trim() || 'Preparation'
+                  }
                   open={isSectionOpen('preparation')}
                   onToggle={() => toggleSection('preparation')}>
                   <View style={styles.choiceGrid}>

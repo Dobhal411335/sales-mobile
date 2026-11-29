@@ -57,6 +57,7 @@ export interface MenuProduct {
   addons?: ProductAddon[];
   customData?: CustomDataGroup[];
   choiceOptions?: ChoiceOptionGroup[];
+  preparationStyleLabel?: string;
   preparationStyles?: string[];
   taxes?: TaxRate[];
   taxData?: {

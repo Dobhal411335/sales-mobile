@@ -160,6 +160,9 @@ function normalizeProduct(raw: Record<string, unknown>): MenuProduct {
     choiceOptions: normalizeChoiceOptions(
       raw.choiceOptions as MenuProduct['choiceOptions'],
     ),
+    preparationStyleLabel: raw.preparationStyleLabel
+      ? String(raw.preparationStyleLabel).trim()
+      : undefined,
     preparationStyles: Array.isArray(raw.preparationStyles)
       ? raw.preparationStyles.map((s) => String(s))
       : undefined,

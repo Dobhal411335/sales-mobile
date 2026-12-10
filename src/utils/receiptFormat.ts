@@ -2,6 +2,7 @@ import type {CartLineItem} from '../types/cart';
 import type {KotLineItem} from '../types/receipt';
 import {isOfferItem, getOfferDetailLines} from './offerDetails';
 import {
+  formatSelectionSubChoiceLabel,
   getItemExtraOptions,
   isStandaloneExtraLine,
   normalizeChoiceSelections,
@@ -63,7 +64,9 @@ function isRedundantExtraModifier(
  */
 export function getReceiptModifierLines(
   item: KotLineItem | CartLineItem,
+  options?: {includeSubOptions?: boolean},
 ): Array<{kind: string; text: string; price?: number}> {
+  const includeSubOptions = Boolean(options?.includeSubOptions);
   const lines: Array<{kind: string; text: string; price?: number}> = [];
 
   // Extra addon lines: title is the addon name — never reprint prep style under it.
@@ -92,7 +95,13 @@ export function getReceiptModifierLines(
   for (const group of normalizeChoiceSelections(item.choiceSelections)) {
     lines.push({kind: 'choice', text: `${group.name}:`});
     for (const sub of group.subChoices) {
-      lines.push({kind: 'choice-item', text: `• ${sub}`});
+      lines.push({
+        kind: 'choice-item',
+        text: `• ${formatSelectionSubChoiceLabel(sub, false)}`,
+      });
+      if (includeSubOptions && sub && typeof sub === 'object' && sub.subOption) {
+        lines.push({kind: 'choice-sub-option', text: `◦ ${sub.subOption}`});
+      }
     }
   }
 

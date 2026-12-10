@@ -6,9 +6,19 @@ export interface MenuCategory {
   status?: string;
 }
 
+export type CatalogSubChoiceInput =
+  | string
+  | {
+      name: string;
+      price?: number;
+      subOptions?: string[];
+    };
+
 export interface ChoiceOptionGroup {
   name: string;
   subChoices: string[];
+  /** Optional map of subChoice name → sub-sub-options (e.g. Ex 01, Ex 02). */
+  subOptionsByChoice?: Record<string, string[]>;
 }
 
 export interface ProductVariant {

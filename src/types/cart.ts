@@ -1,8 +1,17 @@
 import type {ProductType, TaxRate} from './product';
 
+export type SelectionSubChoiceItem =
+  | string
+  | {
+      name: string;
+      price?: number;
+      qty?: number;
+      subOption?: string;
+    };
+
 export interface ChoiceSelection {
   name: string;
-  subChoices: string[];
+  subChoices: SelectionSubChoiceItem[];
 }
 
 export interface CustomDataSelection {

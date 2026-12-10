@@ -12,9 +12,10 @@ import {
 import {Minus, Plus, Trash2, X} from 'lucide-react-native';
 import {colors} from '../../constants/colors';
 import {useKeyboardBottomInset} from '../../hooks/useKeyboardBottomInset';
-import type {CartLineItem} from '../../types/cart';
+import type {CartLineItem, SelectionSubChoiceItem} from '../../types/cart';
 import {formatCurrency} from '../../utils/currency';
 import {
+  formatSelectionSubChoiceLabel,
   getItemLineTotal,
   isValidCustomExtraPrice,
   isValidCustomExtraQty,
@@ -46,7 +47,7 @@ function ChoiceChips({
   groups,
   tone,
 }: {
-  groups: {name: string; subChoices: string[]}[];
+  groups: {name: string; subChoices: SelectionSubChoiceItem[]}[];
   tone: 'choice' | 'addon';
 }) {
   if (groups.length === 0) {
@@ -59,22 +60,25 @@ function ChoiceChips({
         <View key={`${tone}-${group.name}`}>
           <Text style={styles.choiceGroupLabel}>{group.name}</Text>
           <View style={styles.chipRow}>
-            {group.subChoices.map((choice) => (
-              <View
-                key={`${group.name}-${choice}`}
-                style={[
-                  styles.chip,
-                  tone === 'addon' ? styles.addonChip : styles.choiceChip,
-                ]}>
-                <Text
+            {group.subChoices.map((choice) => {
+              const label = formatSelectionSubChoiceLabel(choice, true);
+              return (
+                <View
+                  key={`${group.name}-${label}`}
                   style={[
-                    styles.chipText,
-                    tone === 'addon' ? styles.addonChipText : styles.choiceChipText,
+                    styles.chip,
+                    tone === 'addon' ? styles.addonChip : styles.choiceChip,
                   ]}>
-                  {choice}
-                </Text>
-              </View>
-            ))}
+                  <Text
+                    style={[
+                      styles.chipText,
+                      tone === 'addon' ? styles.addonChipText : styles.choiceChipText,
+                    ]}>
+                    {label}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
       ))}

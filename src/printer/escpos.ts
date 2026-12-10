@@ -387,7 +387,12 @@ export type AnyTicketItem = {
   choices?: string[];
   drinks?: string[];
   inclusions?: string[];
-  choiceSelections?: Array<{name: string; subChoices: string[]}>;
+  choiceSelections?: Array<{
+    name: string;
+    subChoices: Array<
+      string | {name?: string; label?: string; qty?: number; subOption?: string}
+    >;
+  }>;
   customDataSelections?: Array<{
     name: string;
     subChoices: string[];
@@ -444,7 +449,11 @@ function isRedundantStandaloneExtraOption(
   return new RegExp(`^(?:addons|extras)\\s*:\\s*${escaped}$`, 'i').test(label);
 }
 
-export function getReceiptModifierLines(item?: AnyTicketItem | null): string[] {
+export function getReceiptModifierLines(
+  item?: AnyTicketItem | null,
+  options?: {includeSubOptions?: boolean},
+): string[] {
+  const includeSubOptions = Boolean(options?.includeSubOptions);
   const lines: string[] = [];
   const isOffer = isOfferItem(item);
   // Extra addon lines: title is the addon name — skip prep style under the line.
@@ -482,11 +491,28 @@ export function getReceiptModifierLines(item?: AnyTicketItem | null): string[] {
   if (Array.isArray(item?.choiceSelections)) {
     for (const group of item.choiceSelections) {
       const name = String(group?.name || '').trim();
-      const subs = cleanList(group?.subChoices);
-      if (!name || !subs.length) continue;
-      lines.push(`${name}:`);
-      for (const sub of subs) {
-        lines.push(`  - ${sub}`);
+      const rawSubs = Array.isArray(group?.subChoices) ? group.subChoices : [];
+      if (!name || !rawSubs.length) continue;
+      const groupRows: string[] = [];
+      for (const entry of rawSubs) {
+        if (entry && typeof entry === 'object') {
+          const subName = String(entry.name || entry.label || '').trim();
+          const subOpt = String(entry.subOption || '').trim();
+          if (!subName) continue;
+          const qtySuffix =
+            Number(entry.qty) > 1 ? ` ×${Math.floor(Number(entry.qty))}` : '';
+          groupRows.push(`  - ${subName}${qtySuffix}`);
+          if (includeSubOptions && subOpt) {
+            groupRows.push(`    - ${subOpt}`);
+          }
+        } else {
+          const s = String(entry || '').trim();
+          if (s) groupRows.push(`  - ${s}`);
+        }
+      }
+      if (groupRows.length) {
+        lines.push(`${name}:`);
+        lines.push(...groupRows);
       }
     }
   }
@@ -628,7 +654,11 @@ function buildTicketItemName(
 function writeTicketItem(
   e: EscPosEncoder,
   item: AnyTicketItem,
-  {qtySep = 'x', includeSeats = false} = {},
+  {
+    qtySep = 'x',
+    includeSeats = false,
+    includeSubOptions = false,
+  }: {qtySep?: string; includeSeats?: boolean; includeSubOptions?: boolean} = {},
 ): void {
   const qty = item.qty ?? item.quantity ?? 1;
   const name = buildTicketItemName(item, {includeSeats});
@@ -638,7 +668,7 @@ function writeTicketItem(
   if (item.course) {
     writeWrapped(e, `       Course: ${item.course}`);
   }
-  for (const line of getReceiptModifierLines(item)) {
+  for (const line of getReceiptModifierLines(item, {includeSubOptions})) {
     writeWrapped(e, `       ${line}`);
   }
   // KOT/bar: name + qty only (no amount column)
@@ -898,7 +928,7 @@ function buildKotTicketInner(params: KotTicketParams): string {
         e.bold(true).line(toPrinterText(String(cat).toUpperCase())).bold(false);
         e.line(divider('-'));
         for (const item of seatGroup.byCategory[cat]) {
-          writeTicketItem(e, item, {qtySep: 'x'});
+          writeTicketItem(e, item, {qtySep: 'x', includeSubOptions: true});
         }
       }
     }

@@ -305,9 +305,17 @@ export function ModifierModal({
   const [selectedChoices, setSelectedChoices] = useState<
     Record<string, string[]>
   >({});
+  /** { [groupName]: { [subChoice]: subOption } } */
+  const [selectedSubOptions, setSelectedSubOptions] = useState<
+    Record<string, Record<string, string>>
+  >({});
   /** { [variantSize]: { [groupName]: string[] } } */
   const [selectedVariantChoices, setSelectedVariantChoices] = useState<
     Record<string, Record<string, string[]>>
+  >({});
+  /** { [variantSize]: { [groupName]: { [subChoice]: subOption } } } */
+  const [selectedVariantSubOptions, setSelectedVariantSubOptions] = useState<
+    Record<string, Record<string, Record<string, string>>>
   >({});
   /** { [groupName]: selected option string } — radio single-select */
   const [selectedCustomData, setSelectedCustomData] = useState<
@@ -352,7 +360,9 @@ export function ModifierModal({
     setVariantQtyBySize({});
     setAddonStateByKey({});
     setSelectedChoices({});
+    setSelectedSubOptions({});
     setSelectedVariantChoices({});
+    setSelectedVariantSubOptions({});
     setSelectedCustomData({});
     setSelectedStyle(stylesList.length === 1 ? stylesList[0] : '');
     setNoteWithout('');
@@ -374,6 +384,13 @@ export function ModifierModal({
     setSelectedChoices((prev) => {
       const current = prev[groupName] || [];
       const exists = current.includes(subChoice);
+      if (exists) {
+        setSelectedSubOptions((subPrev) => {
+          const groupMap = {...(subPrev[groupName] || {})};
+          delete groupMap[subChoice];
+          return {...subPrev, [groupName]: groupMap};
+        });
+      }
       return {
         ...prev,
         [groupName]: exists
@@ -383,11 +400,32 @@ export function ModifierModal({
     });
   };
 
+  const selectProductSubOption = (
+    groupName: string,
+    subChoice: string,
+    subOption: string,
+  ) => {
+    setSelectedSubOptions((prev) => {
+      const groupMap = prev[groupName] || {};
+      const nextVal = groupMap[subChoice] === subOption ? '' : subOption;
+      const nextGroupMap = {...groupMap};
+      if (!nextVal) delete nextGroupMap[subChoice];
+      else nextGroupMap[subChoice] = nextVal;
+      return {...prev, [groupName]: nextGroupMap};
+    });
+    setSelectedChoices((prev) => {
+      const current = prev[groupName] || [];
+      if (current.includes(subChoice)) return prev;
+      return {...prev, [groupName]: [...current, subChoice]};
+    });
+  };
+
   /** Per-variant choice groups are single-select (radio). */
   const selectVariantChoice = (
     variantSize: string,
     groupName: string,
     subChoice: string,
+    keepIfSame = false,
   ) => {
     setSelectedVariantChoices((prev) => {
       const groupMap = prev[variantSize] || {};
@@ -398,10 +436,31 @@ export function ModifierModal({
         [variantSize]: {
           ...groupMap,
           // Re-tap clears so users can undo a pick on chip UI
-          [groupName]: alreadySelected ? [] : [subChoice],
+          [groupName]: alreadySelected && !keepIfSame ? [] : [subChoice],
         },
       };
     });
+  };
+
+  const selectVariantSubOption = (
+    variantSize: string,
+    groupName: string,
+    subChoice: string,
+    subOption: string,
+  ) => {
+    setSelectedVariantSubOptions((prev) => {
+      const varMap = prev[variantSize] || {};
+      const groupMap = varMap[groupName] || {};
+      const nextVal = groupMap[subChoice] === subOption ? '' : subOption;
+      const nextGroupMap = {...groupMap};
+      if (!nextVal) delete nextGroupMap[subChoice];
+      else nextGroupMap[subChoice] = nextVal;
+      return {
+        ...prev,
+        [variantSize]: {...varMap, [groupName]: nextGroupMap},
+      };
+    });
+    selectVariantChoice(variantSize, groupName, subChoice, true);
   };
 
   const buildVariantChoiceSelections = (
@@ -413,7 +472,11 @@ export function ModifierModal({
     return groups
       .map((group) => ({
         name: group.name,
-        subChoices: (selected[group.name] || []).slice(0, 1),
+        subChoices: (selected[group.name] || []).slice(0, 1).map((subChoice) => {
+          const subOpt =
+            selectedVariantSubOptions[variantSize]?.[group.name]?.[subChoice];
+          return subOpt ? {name: subChoice, qty: 1, subOption: subOpt} : subChoice;
+        }),
       }))
       .filter((group) => group.subChoices.length > 0);
   };
@@ -507,7 +570,13 @@ export function ModifierModal({
     const productChoiceSelections: ChoiceSelection[] = Object.entries(
       selectedChoices,
     )
-      .map(([name, subChoices]) => ({name, subChoices}))
+      .map(([name, subChoices]) => ({
+        name,
+        subChoices: subChoices.map((subChoice) => {
+          const subOpt = selectedSubOptions[name]?.[subChoice];
+          return subOpt ? {name: subChoice, qty: 1, subOption: subOpt} : subChoice;
+        }),
+      }))
       .filter((group) => group.subChoices.length > 0);
     const customDataSelections: CustomDataSelection[] = customDataGroups
       .map((group) => {
@@ -543,7 +612,15 @@ export function ModifierModal({
             (group) => `${group.name}: ${group.subChoices.join(', ')}`,
           ),
           ...choiceSelections.flatMap((group) =>
-            group.subChoices.map((value) => `${group.name}: ${value}`),
+            group.subChoices.map((value) => {
+              const label =
+                value && typeof value === 'object'
+                  ? value.subOption
+                    ? `${value.name} (${value.subOption})`
+                    : value.name
+                  : value;
+              return `${group.name}: ${label}`;
+            }),
           ),
         ].filter(Boolean);
 
@@ -620,7 +697,15 @@ export function ModifierModal({
           (group) => `${group.name}: ${group.subChoices.join(', ')}`,
         ),
         ...productChoiceSelections.flatMap((group) =>
-          group.subChoices.map((value) => `${group.name}: ${value}`),
+          group.subChoices.map((value) => {
+            const label =
+              value && typeof value === 'object'
+                ? value.subOption
+                  ? `${value.name} (${value.subOption})`
+                  : value.name
+                : value;
+            return `${group.name}: ${label}`;
+          }),
         ),
       ].filter(Boolean);
 
@@ -793,19 +878,55 @@ export function ModifierModal({
                                             group.name
                                           ] || []
                                         )[0] === subChoice;
+                                      const subOptions =
+                                        group.subOptionsByChoice?.[subChoice] ||
+                                        [];
+                                      const activeSubOpt =
+                                        selectedVariantSubOptions[variant.size]?.[
+                                          group.name
+                                        ]?.[subChoice] || '';
                                       return (
-                                        <ChoiceChip
+                                        <View
                                           key={`${variant.size}-${group.name}-${subChoice}`}
-                                          label={subChoice}
-                                          active={active}
-                                          onPress={() =>
-                                            selectVariantChoice(
-                                              variant.size,
-                                              group.name,
-                                              subChoice,
-                                            )
-                                          }
-                                        />
+                                          style={{width: '100%', gap: 6}}>
+                                          <ChoiceChip
+                                            label={subChoice}
+                                            active={active}
+                                            onPress={() =>
+                                              selectVariantChoice(
+                                                variant.size,
+                                                group.name,
+                                                subChoice,
+                                              )
+                                            }
+                                          />
+                                          {subOptions.length > 0 ? (
+                                            <View
+                                              style={[
+                                                styles.choiceGrid,
+                                                {paddingLeft: 12},
+                                              ]}>
+                                              {subOptions.map((subOpt) => (
+                                                <ChoiceChip
+                                                  key={`${subChoice}-${subOpt}`}
+                                                  label={subOpt}
+                                                  active={
+                                                    active &&
+                                                    activeSubOpt === subOpt
+                                                  }
+                                                  onPress={() =>
+                                                    selectVariantSubOption(
+                                                      variant.size,
+                                                      group.name,
+                                                      subChoice,
+                                                      subOpt,
+                                                    )
+                                                  }
+                                                />
+                                              ))}
+                                            </View>
+                                          ) : null}
+                                        </View>
                                       );
                                     })}
                                   </View>
@@ -884,13 +1005,42 @@ export function ModifierModal({
                         const active = (
                           selectedChoices[group.name] || []
                         ).includes(subChoice);
+                        const subOptions =
+                          group.subOptionsByChoice?.[subChoice] || [];
+                        const activeSubOpt =
+                          selectedSubOptions[group.name]?.[subChoice] || '';
                         return (
-                          <ChoiceChip
+                          <View
                             key={subChoice}
-                            label={subChoice}
-                            active={active}
-                            onPress={() => toggleChoice(group.name, subChoice)}
-                          />
+                            style={{width: '100%', gap: 6}}>
+                            <ChoiceChip
+                              label={subChoice}
+                              active={active}
+                              onPress={() => toggleChoice(group.name, subChoice)}
+                            />
+                            {subOptions.length > 0 ? (
+                              <View
+                                style={[
+                                  styles.choiceGrid,
+                                  {paddingLeft: 12},
+                                ]}>
+                                {subOptions.map((subOpt) => (
+                                  <ChoiceChip
+                                    key={`${subChoice}-${subOpt}`}
+                                    label={subOpt}
+                                    active={active && activeSubOpt === subOpt}
+                                    onPress={() =>
+                                      selectProductSubOption(
+                                        group.name,
+                                        subChoice,
+                                        subOpt,
+                                      )
+                                    }
+                                  />
+                                ))}
+                              </View>
+                            ) : null}
+                          </View>
                         );
                       })}
                     </View>

@@ -269,7 +269,9 @@ function KotReceiptBody({
             <View key={`${seatGroup.label}-${group}`}>
               <Text style={styles.categoryTitle}>{group.toUpperCase()}</Text>
               {groupItems.map((item, index) => {
-                const modifierLines = getReceiptModifierLines(item);
+                const modifierLines = getReceiptModifierLines(item, {
+                  includeSubOptions: true,
+                });
                 const itemNotes =
                   (item as {notes?: string; specialInstructions?: string})
                     .notes ||

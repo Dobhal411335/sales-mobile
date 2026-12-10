@@ -1,11 +1,28 @@
-import type {ChoiceOptionGroup, MenuProduct, ProductAddon} from '../types/product';
-import type {ChoiceSelection} from '../types/cart';
+import type {
+  CatalogSubChoiceInput,
+  ChoiceOptionGroup,
+  MenuProduct,
+  ProductAddon,
+} from '../types/product';
+import type {ChoiceSelection, SelectionSubChoiceItem} from '../types/cart';
+
+export function getSubChoiceName(entry: unknown): string {
+  if (entry == null) return '';
+  if (typeof entry === 'string' || typeof entry === 'number') {
+    return String(entry).trim();
+  }
+  if (typeof entry === 'object') {
+    const obj = entry as {name?: unknown; label?: unknown};
+    return String(obj.name ?? obj.label ?? '').trim();
+  }
+  return '';
+}
 
 export function cleanChoiceList(list: unknown): string[] {
   if (!Array.isArray(list)) {
     return [];
   }
-  return list.map((value) => String(value).trim()).filter(Boolean);
+  return list.map(getSubChoiceName).filter(Boolean);
 }
 
 /** Parse "Ranch ×3" / "Ranch x3" into { name, qty }. */
@@ -34,17 +51,57 @@ export function formatChoiceLabelWithQty(name: unknown, qty = 1): string {
 }
 
 export function normalizeChoiceOptions(
-  list?: ChoiceOptionGroup[] | null,
+  list?: Array<{
+    name?: string;
+    subChoices?: CatalogSubChoiceInput[];
+    subOptionsByChoice?: Record<string, string[]>;
+  }> | null,
 ): ChoiceOptionGroup[] {
   if (!Array.isArray(list)) {
     return [];
   }
   return list
-    .map((group) => ({
-      name: String(group?.name || '').trim(),
-      subChoices: cleanChoiceList(group?.subChoices),
-    }))
+    .map((group) => {
+      const rawSubs = Array.isArray(group?.subChoices) ? group.subChoices : [];
+      const subChoices: string[] = [];
+      const subOptionsByChoice: Record<string, string[]> = {
+        ...(group?.subOptionsByChoice || {}),
+      };
+      for (const entry of rawSubs) {
+        const name = getSubChoiceName(entry);
+        if (!name) continue;
+        if (!subChoices.includes(name)) subChoices.push(name);
+        if (entry && typeof entry === 'object' && Array.isArray(entry.subOptions)) {
+          const subs = [...new Set(entry.subOptions.map((s) => String(s || '').trim()).filter(Boolean))];
+          if (subs.length > 0) {
+            subOptionsByChoice[name] = subs;
+          }
+        }
+      }
+      return {
+        name: String(group?.name || '').trim(),
+        subChoices,
+        ...(Object.keys(subOptionsByChoice).length > 0 ? {subOptionsByChoice} : {}),
+      };
+    })
     .filter((group) => group.name && group.subChoices.length > 0);
+}
+
+export function formatSelectionSubChoiceLabel(
+  entry: SelectionSubChoiceItem,
+  includeSubOption = true,
+): string {
+  if (entry == null) return '';
+  if (typeof entry === 'string' || typeof entry === 'number') {
+    return String(entry).trim();
+  }
+  const name = getSubChoiceName(entry);
+  if (!name) return '';
+  const qtySuffix = Number(entry.qty) > 1 ? ` ×${Math.floor(Number(entry.qty))}` : '';
+  const subOpt = String(entry.subOption || '').trim();
+  return includeSubOption && subOpt
+    ? `${name}${qtySuffix} (${subOpt})`
+    : `${name}${qtySuffix}`;
 }
 
 export function normalizeChoiceSelections(
@@ -54,10 +111,32 @@ export function normalizeChoiceSelections(
     return [];
   }
   return list
-    .map((group) => ({
-      name: String(group?.name || '').trim(),
-      subChoices: cleanChoiceList(group?.subChoices),
-    }))
+    .map((group) => {
+      const rawSubs = Array.isArray(group?.subChoices) ? group.subChoices : [];
+      const subChoices: SelectionSubChoiceItem[] = rawSubs
+        .map((entry): SelectionSubChoiceItem | null => {
+          if (entry && typeof entry === 'object') {
+            const name = getSubChoiceName(entry);
+            if (!name) return null;
+            const subOption = String(entry.subOption || '').trim();
+            const qty = Math.max(1, Math.floor(Number(entry.qty) || 1));
+            const price = Number(entry.price) || 0;
+            return {
+              name,
+              ...(price > 0 ? {price} : {}),
+              qty,
+              ...(subOption ? {subOption} : {}),
+            };
+          }
+          const str = String(entry || '').trim();
+          return str || null;
+        })
+        .filter((v): v is SelectionSubChoiceItem => v != null);
+      return {
+        name: String(group?.name || '').trim(),
+        subChoices,
+      };
+    })
     .filter((group) => group.name && group.subChoices.length > 0);
 }
 
@@ -152,7 +231,9 @@ export function cartChoiceSelectionsKey(selections?: ChoiceSelection[]): string 
   return JSON.stringify(
     normalizeChoiceSelections(selections).map((group) => ({
       name: group.name,
-      subChoices: [...group.subChoices].sort(),
+      subChoices: group.subChoices
+        .map((sub) => formatSelectionSubChoiceLabel(sub, true))
+        .sort(),
     })),
   );
 }

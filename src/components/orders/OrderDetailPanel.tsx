@@ -229,7 +229,9 @@ export function OrderDetailPanel({
         <Text style={styles.sectionTitle}>Order Items</Text>
         {(order.items ?? []).map((item, index) => {
           const isExtra = isStandaloneExtraLine(item);
-          const modifierLines = getReceiptModifierLines(item);
+          const modifierLines = getReceiptModifierLines(item, {
+            includeSubOptions: true,
+          });
           return (
             <View key={`${item.name}-${index}`} style={styles.itemRow}>
               <View style={styles.itemMain}>
@@ -251,6 +253,7 @@ export function OrderDetailPanel({
                           : styles.itemMetaItalic,
                         (line.kind === 'addon-choice-item' ||
                           line.kind === 'choice-item' ||
+                          line.kind === 'choice-sub-option' ||
                           line.kind === 'custom-data-item') &&
                           styles.itemMetaNested,
                       ]}>

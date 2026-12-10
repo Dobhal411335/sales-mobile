@@ -752,7 +752,9 @@ export function TodaySalesDetailDrawer({
 
                 <View style={styles.itemsList}>
                   {(order.items || []).map((item, idx) => {
-                    const modifierLines = getReceiptModifierLines(item);
+                    const modifierLines = getReceiptModifierLines(item, {
+                      includeSubOptions: true,
+                    });
                     return (
                       <View key={idx} style={styles.itemRow}>
                         <View style={styles.itemLeft}>

@@ -1,4 +1,4 @@
-import type {CartLineItem} from './cart';
+import type {CartLineItem, SelectionSubChoiceItem} from './cart';
 
 export type TicketType = 'KOT' | 'BAR_RECEIPT';
 
@@ -14,7 +14,7 @@ export interface KotLineItem {
   options?: string[];
   choices?: string[];
   drinks?: string[];
-  choiceSelections?: Array<{name: string; subChoices: string[]}>;
+  choiceSelections?: Array<{name: string; subChoices: SelectionSubChoiceItem[]}>;
   customDataSelections?: Array<{
     name: string;
     subChoices: string[];

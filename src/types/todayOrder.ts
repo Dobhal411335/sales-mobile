@@ -1,3 +1,5 @@
+import type {SelectionSubChoiceItem} from './cart';
+
 export type TodayOrderStatus =
   | 'PENDING'
   | 'CONFIRMED'
@@ -36,7 +38,7 @@ export interface TodayOrderItem {
   seat?: string | number;
   /** Free-text POS extras: unit price × qty */
   customExtras?: Array<{name?: string; price?: number; qty?: number}>;
-  choiceSelections?: Array<{name?: string; subChoices?: string[]}>;
+  choiceSelections?: Array<{name?: string; subChoices?: SelectionSubChoiceItem[]}>;
   customDataSelections?: Array<{
     name?: string;
     subChoices?: string[];

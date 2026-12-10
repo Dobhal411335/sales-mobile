@@ -1,5 +1,6 @@
-import type {CartLineItem} from '../types/cart';
+import type {CartLineItem, ChoiceSelection} from '../types/cart';
 import type {KotLineItem} from '../types/receipt';
+import type {TodayOrderItem} from '../types/todayOrder';
 import {isOfferItem, getOfferDetailLines} from './offerDetails';
 import {
   formatSelectionSubChoiceLabel,
@@ -45,7 +46,7 @@ export function formatTableNumbersWithFloor(
 }
 
 function isRedundantExtraModifier(
-  item: KotLineItem | CartLineItem,
+  item: KotLineItem | CartLineItem | TodayOrderItem,
   modifier: string,
 ): boolean {
   if (!isStandaloneExtraLine(item)) return false;
@@ -63,7 +64,7 @@ function isRedundantExtraModifier(
  * Nested addon qtys (e.g. "Hot Sauce ×3") are listed per sub-choice for chefs.
  */
 export function getReceiptModifierLines(
-  item: KotLineItem | CartLineItem,
+  item: KotLineItem | CartLineItem | TodayOrderItem,
   options?: {includeSubOptions?: boolean},
 ): Array<{kind: string; text: string; price?: number}> {
   const includeSubOptions = Boolean(options?.includeSubOptions);
@@ -92,7 +93,9 @@ export function getReceiptModifierLines(
     }
   }
 
-  for (const group of normalizeChoiceSelections(item.choiceSelections)) {
+  for (const group of normalizeChoiceSelections(
+    item.choiceSelections as ChoiceSelection[] | undefined,
+  )) {
     lines.push({kind: 'choice', text: `${group.name}:`});
     for (const sub of group.subChoices) {
       lines.push({
@@ -105,7 +108,9 @@ export function getReceiptModifierLines(
     }
   }
 
-  for (const group of normalizeChoiceSelections(item.addonChoiceSelections)) {
+  for (const group of normalizeChoiceSelections(
+    item.addonChoiceSelections as ChoiceSelection[] | undefined,
+  )) {
     lines.push({kind: 'addon-choice', text: `${group.name}:`});
     for (const sub of group.subChoices) {
       lines.push({kind: 'addon-choice-item', text: `• ${sub}`});
@@ -120,7 +125,7 @@ export function getReceiptModifierLines(
   }
 
   for (const extra of normalizeCustomExtras(
-    (item as CartLineItem).customExtras,
+    (item as CartLineItem).customExtras as CartLineItem['customExtras'],
   )) {
     const linePrice =
       Math.round(Number(extra.price) * Number(extra.qty) * 100) / 100;

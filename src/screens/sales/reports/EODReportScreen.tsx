@@ -120,6 +120,26 @@ export function EODReportScreen() {
               <SalesMetricCard label="Gift Card" value={formatReportMoney(summary?.giftCard)} />
             </View>
 
+            {report.cardBreakdown?.rows?.length ? (
+              <View style={styles.kpiGrid}>
+                {report.cardBreakdown.rows.map((row) => {
+                  const isMostUsed =
+                    report.cardBreakdown?.mostUsedCard?.cardType ===
+                      row.cardType && row.count > 0;
+                  return (
+                    <SalesMetricCard
+                      key={row.cardType}
+                      label={
+                        isMostUsed ? `${row.cardType} (Most Used)` : row.cardType
+                      }
+                      value={formatReportMoney(row.amount)}
+                      hint={`${row.count} ${row.count === 1 ? 'txn' : 'txns'} · ${Number(row.sharePct || 0).toFixed(1)}%`}
+                    />
+                  );
+                })}
+              </View>
+            ) : null}
+
             <View style={styles.reportCard}>
               <Text style={styles.reportTitle}>
                 {report.meta?.title ?? 'Full Report'}

@@ -205,6 +205,33 @@ export function EodReportSections({report}: EodReportSectionsProps) {
         />
       </CollapsibleReportSection>
 
+      {report.cardBreakdown?.rows?.length ? (
+        <CollapsibleReportSection title="Card Payment Breakdown">
+          <ReportDataTable
+            headers={['Card Type', 'Count', 'Tips', 'Total', 'Share %']}
+            rows={[
+              ...report.cardBreakdown.rows.map((r) => [
+                report.cardBreakdown?.mostUsedCard?.cardType === r.cardType &&
+                r.count > 0
+                  ? `${r.cardType} (Most Used)`
+                  : r.cardType,
+                r.count,
+                formatReportMoney(r.tips),
+                formatReportMoney(r.amount),
+                `${Number(r.sharePct || 0).toFixed(1)}%`,
+              ]),
+              [
+                'TOTAL',
+                report.cardBreakdown.total.count,
+                formatReportMoney(report.cardBreakdown.total.tips),
+                formatReportMoney(report.cardBreakdown.total.amount),
+                `${Number(report.cardBreakdown.total.sharePct || 0).toFixed(1)}%`,
+              ],
+            ]}
+          />
+        </CollapsibleReportSection>
+      ) : null}
+
       <CollapsibleReportSection title="Accounts">
         <ReportDataTable
           headers={['Account Name', 'Payments', 'Deposits']}

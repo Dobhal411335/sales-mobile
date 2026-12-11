@@ -210,6 +210,28 @@ export interface EodReport {
     rows: EodPaymentByTypeRow[];
     total: EodPaymentByTypeRow;
   };
+  cardBreakdown?: {
+    rows: Array<{
+      cardType: string;
+      count: number;
+      tips: number;
+      amount: number;
+      sharePct?: number;
+    }>;
+    total: {
+      cardType: string;
+      count: number;
+      tips: number;
+      amount: number;
+      sharePct?: number;
+    };
+    mostUsedCard?: {
+      cardType: string;
+      count: number;
+      amount: number;
+      sharePct?: number;
+    } | null;
+  };
   accounts: {
     rows: Array<{
       accountName: string;
